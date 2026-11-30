@@ -198,7 +198,8 @@
             { id: 'scouting', label: 'Scouting Tool', icon: 'radar' },
             { id: 'pitops', label: 'Pit Ops', icon: 'wrench' },
             { id: 'calendar', label: 'Calendar', icon: 'calendar' },
-            { id: 'clockout', label: 'Clock Out', icon: 'clock' }
+            { id: 'clockout', label: 'Clock Out', icon: 'clock' },
+            { id: 'foreman', label: "Foreman's Office", icon: 'shield' }
         ];
 
         // ============================================================
@@ -331,51 +332,473 @@
 
         function renderScouting() {
             const content = document.getElementById('active-content');
+            const records = APP_STATE.scoutingRecords || [];
+            const results = APP_STATE.matchResults || [];
+            
             content.innerHTML = `
-                <div class="cabin-card p-6 rounded-xl">
-                    <h3 class="font-cabin text-2xl font-bold text-white mb-4">Scouting Tool</h3>
-                    <form id="scouting-form" class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-semibold text-blue-200 mb-1">Team #</label>
-                            <input type="number" placeholder="4028" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-blue-200 mb-1">Notes</label>
-                            <textarea placeholder="Enter scouting notes..." class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500 h-32"></textarea>
-                        </div>
-                        <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
-                            Submit Scout Data
-                        </button>
-                    </form>
-                </div>
-            `;
-            refreshIcons();
-        }
+                <div class="space-y-6">
+                    <!-- Scout Form -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Scout a Match</h3>
+                        <p class="text-blue-200 text-sm mb-4">Fuel counts are estimates. Count fuel observed entering an active hub.</p>
+                        <form id="scouting-form" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Scout Name</label>
+                                    <input type="text" name="scout" placeholder="Your name" maxlength="80" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Team #</label>
+                                    <input type="number" name="team" placeholder="4028" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Match #</label>
+                                    <input type="number" name="match" placeholder="1" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Alliance</label>
+                                    <select name="alliance" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                        <option>Red</option>
+                                        <option>Blue</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Winning Prediction</label>
+                                <select name="prediction" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500" required>
+                                    <option value="">Select an alliance</option>
+                                    <option>Red</option>
+                                    <option>Blue</option>
+                                </select>
+                            </div>
 
-        function renderCalendar() {
-            const content = document.getElementById('active-content');
-            content.innerHTML = `
-                <div class="cabin-card p-6 rounded-xl">
-                    <h3 class="font-cabin text-2xl font-bold text-white mb-4">Team Calendar</h3>
-                    <form id="calendar-form" class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-semibold text-blue-200 mb-1">Event Name</label>
-                            <input type="text" placeholder="Competition, Meeting, etc." class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                            <h4 class="text-lg font-bold text-white mt-6 mb-2">Autonomous Phase</h4>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Estimated Fuel Scored</label>
+                                    <input type="number" name="autoFuel" value="0" min="0" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Tower Outcome</label>
+                                    <select name="autoClimb" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                        <option>None</option>
+                                        <option>Level 1</option>
+                                        <option>Attempted / failed</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <h4 class="text-lg font-bold text-white mt-6 mb-2">Teleop & Endgame</h4>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Estimated Fuel Scored</label>
+                                    <input type="number" name="teleopFuel" value="0" min="0" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Tower Outcome</label>
+                                    <select name="teleopClimb" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                        <option>None</option>
+                                        <option>Level 1</option>
+                                        <option>Level 2</option>
+                                        <option>Level 3</option>
+                                        <option>Attempted / failed</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Played Defense?</label>
+                                    <select name="defense" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                        <option>No</option>
+                                        <option>Yes</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Robot Issues?</label>
+                                    <select name="issues" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                        <option>No</option>
+                                        <option>Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Notes</label>
+                                <textarea name="notes" placeholder="Cycle speed, reliability, defense, or other observations..." maxlength="2000" rows="3" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500"></textarea>
+                            </div>
+
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Match
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Saved Records -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Saved Records (${records.length})</h3>
+                        <div id="record-list" class="space-y-2">
+                            ${records.length === 0 ? '<p class="text-blue-200">No records saved yet</p>' : ''}
                         </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-blue-200 mb-1">Date</label>
-                            <input type="date" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <!-- Match Results -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Enter Match Results</h3>
+                        <form id="result-form" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Match #</label>
+                                    <input type="number" name="match" placeholder="1" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Winner</label>
+                                    <select name="winner" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500" required>
+                                        <option value="">Select result</option>
+                                        <option>Red</option>
+                                        <option>Blue</option>
+                                        <option>Tie</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Result
+                            </button>
+                        </form>
+                        <div id="result-list" class="mt-4 space-y-2">
+                            ${results.length === 0 ? '<p class="text-blue-200">No results entered yet</p>' : ''}
                         </div>
-                        <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
-                            Add Event
-                        </button>
-                    </form>
-                    <div id="events-list" class="mt-6 space-y-2">
-                        ${APP_STATE.events.length === 0 ? '<p class="text-blue-200">No events scheduled</p>' : ''}
+                    </div>
+
+                    <!-- Export Data -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Data Management</h3>
+                        <div class="flex flex-col gap-2">
+                            <button id="export-json" class="w-full bg-[#8B4A22] hover:bg-[#a35a32] text-white font-bold py-2 rounded-lg">Export as JSON</button>
+                            <button id="export-csv" class="w-full bg-[#8B4A22] hover:bg-[#a35a32] text-white font-bold py-2 rounded-lg">Export as CSV</button>
+                            <label class="w-full bg-[#8B4A22] hover:bg-[#a35a32] text-white font-bold py-2 rounded-lg text-center cursor-pointer">
+                                Import Data
+                                <input type="file" id="import-file" accept=".json,application/json" multiple hidden>
+                            </label>
+                            <button id="clear-data" class="w-full bg-red-700 hover:bg-red-800 text-white font-bold py-2 rounded-lg">Clear All Data</button>
+                        </div>
                     </div>
                 </div>
             `;
             refreshIcons();
+            setupScoutingHandlers();
+        }
+
+        function setupScoutingHandlers() {
+            const scoutForm = document.getElementById('scouting-form');
+            const resultForm = document.getElementById('result-form');
+            
+            scoutForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(scoutForm));
+                data.id = crypto.randomUUID();
+                data.createdAt = new Date().toISOString();
+                data.team = Number(data.team);
+                data.match = Number(data.match);
+                data.autoFuel = Number(data.autoFuel);
+                data.teleopFuel = Number(data.teleopFuel);
+                
+                APP_STATE.scoutingRecords = APP_STATE.scoutingRecords || [];
+                APP_STATE.scoutingRecords.push(data);
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                scoutForm.reset();
+                showToast('✓ Match saved!');
+                renderScouting();
+            });
+
+            resultForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(resultForm));
+                data.match = Number(data.match);
+                data.createdAt = new Date().toISOString();
+                
+                APP_STATE.matchResults = APP_STATE.matchResults || [];
+                const existing = APP_STATE.matchResults.findIndex(r => r.match === data.match);
+                if (existing >= 0) {
+                    APP_STATE.matchResults[existing] = data;
+                } else {
+                    APP_STATE.matchResults.push(data);
+                }
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                resultForm.reset();
+                showToast('✓ Result saved!');
+                renderScouting();
+            });
+
+            // Record List
+            const recordList = document.getElementById('record-list');
+            if (APP_STATE.scoutingRecords && APP_STATE.scoutingRecords.length > 0) {
+                recordList.innerHTML = '';
+                [...APP_STATE.scoutingRecords].reverse().forEach(record => {
+                    const div = document.createElement('div');
+                    div.className = 'bg-[#1a2d4d] p-4 rounded-lg flex justify-between items-start';
+                    div.innerHTML = `
+                        <div class="flex-1">
+                            <p class="text-blue-200 font-semibold">Match ${record.match} • Team ${record.team} (${record.alliance})</p>
+                            <p class="text-gray-300 text-sm">${record.scout} — Auto: ${record.autoFuel} fuel, Teleop: ${record.teleopFuel} fuel, Tower: ${record.teleopClimb}</p>
+                            ${record.notes ? `<p class="text-gray-400 text-sm mt-1">"${record.notes}"</p>` : ''}
+                        </div>
+                        <button class="ml-4 px-3 py-1 bg-red-700 hover:bg-red-800 text-white text-sm rounded delete-record" data-id="${record.id}">Delete</button>
+                    `;
+                    recordList.appendChild(div);
+                });
+                
+                recordList.querySelectorAll('.delete-record').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.id;
+                        if (confirm('Delete this record?')) {
+                            APP_STATE.scoutingRecords = APP_STATE.scoutingRecords.filter(r => r.id !== id);
+                            localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                            showToast('✓ Record deleted');
+                            renderScouting();
+                        }
+                    });
+                });
+            }
+
+            // Result List
+            const resultList = document.getElementById('result-list');
+            if (APP_STATE.matchResults && APP_STATE.matchResults.length > 0) {
+                resultList.innerHTML = '';
+                APP_STATE.matchResults.forEach(result => {
+                    const div = document.createElement('div');
+                    div.className = 'bg-[#1a2d4d] p-3 rounded-lg flex justify-between items-center';
+                    div.innerHTML = `
+                        <span class="text-blue-200">Match ${result.match}: <strong class="${result.winner === 'Red' ? 'text-red-400' : result.winner === 'Blue' ? 'text-blue-400' : 'text-gray-400'}">${result.winner}</strong></span>
+                        <button class="px-3 py-1 bg-red-700 hover:bg-red-800 text-white text-sm rounded delete-result" data-match="${result.match}">Delete</button>
+                    `;
+                    resultList.appendChild(div);
+                });
+                
+                resultList.querySelectorAll('.delete-result').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const match = Number(btn.dataset.match);
+                        if (confirm('Delete this result?')) {
+                            APP_STATE.matchResults = APP_STATE.matchResults.filter(r => r.match !== match);
+                            localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                            showToast('✓ Result deleted');
+                            renderScouting();
+                        }
+                    });
+                });
+            }
+
+            // Export handlers
+            document.getElementById('export-json')?.addEventListener('click', () => {
+                const data = {
+                    records: APP_STATE.scoutingRecords || [],
+                    results: APP_STATE.matchResults || []
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `scouting-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('✓ Exported as JSON');
+            });
+
+            document.getElementById('export-csv')?.addEventListener('click', () => {
+                const records = APP_STATE.scoutingRecords || [];
+                const headers = ['Scout', 'Team', 'Match', 'Alliance', 'Prediction', 'Auto Fuel', 'Auto Tower', 'Teleop Fuel', 'Teleop Tower', 'Defense', 'Issues', 'Notes'];
+                const rows = records.map(r => [
+                    r.scout, r.team, r.match, r.alliance, r.prediction, r.autoFuel, r.autoClimb, r.teleopFuel, r.teleopClimb, r.defense, r.issues, r.notes
+                ]);
+                const csv = [headers, ...rows].map(row => row.map(cell => `"${cell || ''}"`).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `scouting-${new Date().toISOString().split('T')[0]}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('✓ Exported as CSV');
+            });
+
+            document.getElementById('import-file')?.addEventListener('change', (e) => {
+                const files = e.target.files;
+                if (!files.length) return;
+                
+                Array.from(files).forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        try {
+                            const data = JSON.parse(evt.target.result);
+                            if (data.records && Array.isArray(data.records)) {
+                                APP_STATE.scoutingRecords = APP_STATE.scoutingRecords || [];
+                                data.records.forEach(record => {
+                                    if (!APP_STATE.scoutingRecords.find(r => r.id === record.id)) {
+                                        APP_STATE.scoutingRecords.push(record);
+                                    }
+                                });
+                            }
+                            if (data.results && Array.isArray(data.results)) {
+                                APP_STATE.matchResults = APP_STATE.matchResults || [];
+                                data.results.forEach(result => {
+                                    const idx = APP_STATE.matchResults.findIndex(r => r.match === result.match);
+                                    if (idx >= 0) APP_STATE.matchResults[idx] = result;
+                                    else APP_STATE.matchResults.push(result);
+                                });
+                            }
+                            localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                            showToast('✓ Data imported!');
+                            renderScouting();
+                        } catch (err) {
+                            showToast('✗ Invalid file format', true);
+                        }
+                    };
+                    reader.readAsText(file);
+                });
+                e.target.value = '';
+            });
+
+            document.getElementById('clear-data')?.addEventListener('click', () => {
+                if (confirm('⚠️ Clear ALL scouting data? This cannot be undone!')) {
+                    APP_STATE.scoutingRecords = [];
+                    APP_STATE.matchResults = [];
+                    localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                    showToast('✓ All data cleared');
+                    renderScouting();
+                }
+            });
+        }
+
+        function renderCalendar() {
+            const content = document.getElementById('active-content');
+            const events = APP_STATE.events || [];
+            const gcalId = APP_STATE.branding?.googleCalendarId || '';
+            
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Google Calendar Link -->
+                    ${gcalId ? `
+                    <div class="cabin-card p-6 rounded-xl border-2 border-blue-500">
+                        <h3 class="font-cabin text-xl font-bold text-blue-300 mb-3">📅 Google Calendar</h3>
+                        <p class="text-blue-200 text-sm mb-3">View our shared team calendar:</p>
+                        <a href="https://calendar.google.com/calendar/u/0?cid=${gcalId}" target="_blank" class="inline-block w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg text-center border-2 border-blue-400">
+                            Open Team Calendar in Google Calendar
+                        </a>
+                        <p class="text-gray-400 text-xs mt-2">Calendar ID: ${gcalId}</p>
+                    </div>
+                    ` : ''}
+
+                    <!-- Add Event -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Add Event</h3>
+                        <form id="calendar-form" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Event Name</label>
+                                <input type="text" name="eventName" placeholder="Competition, Meeting, Build Day, etc." class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500" required>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Start Date</label>
+                                    <input type="date" name="startDate" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-blue-200 mb-1">Start Time</label>
+                                    <input type="time" name="startTime" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Event Type</label>
+                                <select name="eventType" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white focus:outline-none focus:border-amber-500">
+                                    <option>Competition</option>
+                                    <option>Team Meeting</option>
+                                    <option>Build Day</option>
+                                    <option>Scouting Event</option>
+                                    <option>Social Event</option>
+                                    <option>Deadline</option>
+                                    <option>Other</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Description (Optional)</label>
+                                <textarea name="description" placeholder="Details about this event..." class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500 h-20"></textarea>
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Add Event
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Upcoming Events -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">Upcoming Events (${events.length})</h3>
+                        <div id="events-list" class="space-y-2">
+                            ${events.length === 0 ? '<p class="text-blue-200">No events scheduled</p>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            setupCalendarHandlers();
+            renderCalendarEvents();
+            refreshIcons();
+        }
+
+        function renderCalendarEvents() {
+            const events = APP_STATE.events || [];
+            const list = document.getElementById('events-list');
+            if (!events.length) return;
+            
+            list.innerHTML = '';
+            events.sort((a, b) => new Date(a.startDate) - new Date(b.startDate)).forEach((event, idx) => {
+                const date = new Date(event.startDate);
+                const dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                const timeStr = event.startTime ? new Date(`2000-01-01T${event.startTime}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+                
+                const div = document.createElement('div');
+                div.className = 'bg-[#1a2d4d] p-4 rounded-lg border-l-4 border-amber-500';
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <p class="text-blue-200 font-semibold">${event.eventName}</p>
+                            <p class="text-gray-400 text-sm">${dateStr} ${timeStr}</p>
+                            <span class="inline-block mt-2 px-2 py-1 bg-blue-900 rounded text-blue-200 text-xs font-semibold">${event.eventType}</span>
+                            ${event.description ? `<p class="text-gray-300 text-sm mt-2">${event.description}</p>` : ''}
+                        </div>
+                        <button class="ml-4 px-3 py-1 bg-red-700 hover:bg-red-800 text-white text-sm rounded delete-event" data-index="${idx}">Delete</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+            
+            list.querySelectorAll('.delete-event').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = Number(btn.dataset.index);
+                    if (confirm('Delete this event?')) {
+                        APP_STATE.events.splice(idx, 1);
+                        localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                        showToast('✓ Event deleted');
+                        renderCalendar();
+                    }
+                });
+            });
+        }
+
+        function setupCalendarHandlers() {
+            const form = document.getElementById('calendar-form');
+            if (!form) return;
+            
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(form));
+                APP_STATE.events = APP_STATE.events || [];
+                APP_STATE.events.push({
+                    id: crypto.randomUUID(),
+                    ...data,
+                    createdAt: new Date().toISOString()
+                });
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                form.reset();
+                showToast('✓ Event added!');
+                renderCalendar();
+            });
         }
 
         function renderClockOut() {
@@ -431,7 +854,243 @@
             refreshIcons();
         }
 
-        function renderContent() {
+        function renderForemanOffice() {
+            const content = document.getElementById('active-content');
+            const branding = APP_STATE.branding || {};
+            
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Warning Banner -->
+                    <div class="bg-yellow-900 border-2 border-yellow-600 rounded-lg p-4">
+                        <p class="text-yellow-100 font-bold">⚠️ Foreman's Office - Admin Only</p>
+                        <p class="text-yellow-200 text-sm">These settings control the entire platform. Changes affect all team members.</p>
+                    </div>
+
+                    <!-- Branding & Theme -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">🎨 Branding & Theme</h3>
+                        <form id="branding-form" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Team Name</label>
+                                <input type="text" name="teamName" value="${branding.teamName || 'RoboJacks'}" placeholder="Your team name" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Team Number</label>
+                                <input type="text" name="teamNumber" value="${branding.teamNumber || '4674'}" placeholder="4674" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Primary Brand Color (Hex)</label>
+                                <input type="color" name="primaryColor" value="${branding.primaryColor || '#2B438A'}" class="w-full h-10 px-2 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Secondary Brand Color (Hex)</label>
+                                <input type="color" name="secondaryColor" value="${branding.secondaryColor || '#8B4A22'}" class="w-full h-10 px-2 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Team Logo URL</label>
+                                <input type="url" name="logoUrl" value="${branding.logoUrl || ''}" placeholder="https://example.com/logo.png" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Branding
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Calendar Integration -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">📅 Google Calendar Integration</h3>
+                        <form id="calendar-form" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Google Calendar ID</label>
+                                <input type="text" name="googleCalendarId" value="${branding.googleCalendarId || ''}" placeholder="your-calendar@group.calendar.google.com" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                                <p class="text-gray-400 text-xs mt-2">Get this from Google Calendar → Settings → Calendar ID</p>
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Calendar ID
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Moderation Controls -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">🛡️ Moderation Controls</h3>
+                        <form id="moderation-form" class="space-y-4">
+                            <div>
+                                <label class="flex items-center gap-3 text-blue-200 cursor-pointer">
+                                    <input type="checkbox" name="requireApproval" ${branding.requireApproval ? 'checked' : ''} class="w-4 h-4">
+                                    <span class="font-semibold">Require approval for forum posts</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="flex items-center gap-3 text-blue-200 cursor-pointer">
+                                    <input type="checkbox" name="hideContactInfo" ${branding.hideContactInfo ? 'checked' : ''} class="w-4 h-4">
+                                    <span class="font-semibold">Hide user contact information</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Blocked Words (comma-separated)</label>
+                                <textarea name="blockedWords" placeholder="inappropriate, spam, etc." class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500 h-20">${branding.blockedWords || ''}</textarea>
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Moderation Rules
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Nexus FRC Integration -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">🤖 Nexus FRC Integration</h3>
+                        <form id="nexus-form" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Nexus API Key</label>
+                                <input type="password" name="nexusApiKey" value="${branding.nexusApiKey || ''}" placeholder="Your Nexus API key" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                                <p class="text-gray-400 text-xs mt-2">Get this from Nexus at nexus.firstinspires.org</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-blue-200 mb-1">Team Key (Nexus)</label>
+                                <input type="text" name="nexusTeamKey" value="${branding.nexusTeamKey || ''}" placeholder="frc4674" class="w-full px-3 py-2 bg-[#0b1224] border-2 border-[#8B4A22] rounded-lg text-white placeholder-blue-200/40 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="flex items-center gap-3 text-blue-200 cursor-pointer">
+                                    <input type="checkbox" name="syncNexusMatches" ${branding.syncNexusMatches ? 'checked' : ''} class="w-4 h-4">
+                                    <span class="font-semibold">Auto-sync match schedule from Nexus</span>
+                                </label>
+                            </div>
+                            <button type="submit" class="w-full bg-[#2B438A] hover:bg-[#3B5998] text-white font-bold py-2 rounded-lg border-2 border-[#8B4A22]">
+                                Save Nexus Settings
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Data Management -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">💾 Data Management</h3>
+                        <div class="space-y-2">
+                            <button id="export-all-data" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg">
+                                📥 Export All Platform Data
+                            </button>
+                            <label class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-center cursor-pointer block">
+                                📤 Import Platform Data
+                                <input type="file" id="import-platform-data" accept=".json,application/json" hidden>
+                            </label>
+                            <button id="clear-all-data" class="w-full bg-red-700 hover:bg-red-800 text-white font-bold py-2 rounded-lg">
+                                🗑️ Clear ALL Data (Cannot be undone!)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- System Info -->
+                    <div class="cabin-card p-6 rounded-xl">
+                        <h3 class="font-cabin text-2xl font-bold text-white mb-4">ℹ️ System Information</h3>
+                        <div class="space-y-2 text-blue-200 text-sm">
+                            <p><strong>Team:</strong> ${branding.teamName || 'RoboJacks'} #${branding.teamNumber || '4674'}</p>
+                            <p><strong>Storage Used:</strong> ${(new Blob([JSON.stringify(APP_STATE)]).size / 1024).toFixed(2)} KB</p>
+                            <p><strong>Last Updated:</strong> ${new Date().toLocaleString()}</p>
+                            <p><strong>Platform Version:</strong> 1.0.0</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            setupForemanHandlers();
+            refreshIcons();
+        }
+
+        function setupForemanHandlers() {
+            // Branding Form
+            document.getElementById('branding-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.target));
+                APP_STATE.branding = { ...APP_STATE.branding, ...data };
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                showToast('✓ Branding saved!');
+            });
+
+            // Calendar Form
+            document.getElementById('calendar-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.target));
+                APP_STATE.branding = { ...APP_STATE.branding, googleCalendarId: data.googleCalendarId };
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                showToast('✓ Calendar ID saved!');
+            });
+
+            // Moderation Form
+            document.getElementById('moderation-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const data = {
+                    requireApproval: formData.has('requireApproval'),
+                    hideContactInfo: formData.has('hideContactInfo'),
+                    blockedWords: formData.get('blockedWords')
+                };
+                APP_STATE.branding = { ...APP_STATE.branding, ...data };
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                showToast('✓ Moderation rules saved!');
+            });
+
+            // Nexus Form
+            document.getElementById('nexus-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const data = {
+                    nexusApiKey: formData.get('nexusApiKey'),
+                    nexusTeamKey: formData.get('nexusTeamKey'),
+                    syncNexusMatches: formData.has('syncNexusMatches')
+                };
+                APP_STATE.branding = { ...APP_STATE.branding, ...data };
+                localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                showToast('✓ Nexus settings saved!');
+            });
+
+            // Export all data
+            document.getElementById('export-all-data')?.addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(APP_STATE, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `logging-camp-backup-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('✓ Data exported!');
+            });
+
+            // Import data
+            document.getElementById('import-platform-data')?.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const data = JSON.parse(evt.target.result);
+                        if (confirm('⚠️ This will merge imported data with current data. Continue?')) {
+                            Object.assign(APP_STATE, data);
+                            localStorage.setItem('logging-camp-state', JSON.stringify(APP_STATE));
+                            showToast('✓ Data imported!');
+                            renderForemanOffice();
+                        }
+                    } catch (err) {
+                        showToast('✗ Invalid file format', true);
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            // Clear all data
+            document.getElementById('clear-all-data')?.addEventListener('click', () => {
+                if (confirm('⚠️ This will DELETE ALL PLATFORM DATA. This cannot be undone!') &&
+                    confirm('⚠️ Are you absolutely sure? Type your team number to confirm.')) {
+                    const teamNum = prompt('Enter your team number to confirm:');
+                    if (teamNum === (APP_STATE.branding?.teamNumber || '4674')) {
+                        localStorage.clear();
+                        location.reload();
+                    } else {
+                        showToast('✗ Team number does not match', true);
+                    }
+                }
+            });
+        }
             if (APP_STATE.activeWorkspace === 'scouting') {
                 renderScouting();
             } else if (APP_STATE.activeWorkspace === 'calendar') {
@@ -440,6 +1099,8 @@
                 renderClockOut();
             } else if (APP_STATE.activeWorkspace === 'pitops') {
                 renderPitOps();
+            } else if (APP_STATE.activeWorkspace === 'foreman') {
+                renderForemanOffice();
             } else {
                 renderFeed();
             }
